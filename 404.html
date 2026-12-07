@@ -141,7 +141,10 @@
 
 /* ── Data ── */
 
-const HOME = '/phd/';
+const RESOURCES = {
+  folder: 'resource/',
+  click:  'click.mp3',
+};
 
 /* ── Look & feel ── */
 
@@ -180,6 +183,7 @@ const FRAME_MS = 33;
 /* ── Helpers ── */
 
 const $ = id => document.getElementById(id);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const prefersReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function createCanvas(w, h) {
@@ -531,12 +535,40 @@ const surface = (() => {
 
 /* ── Back ── */
 
+const findHome = (async () => {
+  if (location.protocol === 'file:') return '';
+  const parts = location.pathname.split('/').filter(Boolean);
+  for (let n = parts.length; n >= 0; n--) {
+    const dir = '/' + parts.slice(0, n).map(part => part + '/').join('');
+    try {
+      const r = await fetch(dir);
+      if (r.ok && (await r.text()).includes('id="gate-start"')) return dir;
+    } catch {}
+  }
+  return '/';
+})();
+
 const home = $('home');
-home.href = HOME;
-home.addEventListener('click', e => {
+let click = null;
+
+findHome.then(dir => {
+  home.href = dir || 'index.html';
+  if (RESOURCES.click) {
+    click = Object.assign(new Audio(dir + RESOURCES.folder + RESOURCES.click), { preload: 'auto' });
+  }
+});
+
+home.addEventListener('click', async e => {
   e.preventDefault();
   flash(home);
-  setTimeout(() => { location.href = HOME; }, 300);
+  const sound = click && new Promise(done => {
+    click.onended = click.onerror = done;
+    click.play().catch(done);
+    setTimeout(done, 800);
+  });
+  const dir = await findHome;
+  await Promise.all([wait(300), sound]);
+  location.href = dir || 'index.html';
 });
 </script>
 </body>
