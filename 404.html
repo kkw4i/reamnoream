@@ -1,40 +1,543 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>404 · Project Y</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap">
-<style>
-:root{--bg:rgb(253,253,255);--paper:rgb(250,250,200);--ink:rgb(41,41,41);--ink-2:rgb(67,67,67);color-scheme:light}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--ink);color:var(--bg);font-family:'Roboto Mono',ui-monospace,Menlo,monospace;display:grid;place-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px;text-align:center;overflow:hidden}
-.wrap{display:grid;gap:18px;justify-items:center;position:relative;z-index:1}
-.code{font-weight:700;font-size:clamp(96px,28vw,260px);line-height:.9;letter-spacing:-.06em;color:var(--paper)}
-.code span{display:inline-block;animation:drift 6s ease-in-out infinite}
-.code span:nth-child(2){animation-delay:-2s}.code span:nth-child(3){animation-delay:-4s}
-@keyframes drift{50%{transform:translateY(-6px)}}
-h1{margin:0;font-size:clamp(15px,2vw,20px);font-weight:500;opacity:.85}
-p{margin:0;font-size:13px;opacity:.6;max-width:40ch;line-height:1.7}
-a.btn{margin-top:8px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);background:var(--paper);font-weight:500;letter-spacing:.06em;font-size:13.5px;padding:12px 22px;border-radius:12px}
-a.btn:hover{background:#f3f3b8}
-a.btn:focus-visible{outline:2px solid var(--bg);outline-offset:3px}
-.eyebrow{font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;opacity:.55}
-.glow{position:fixed;inset:auto;width:60vmax;height:60vmax;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(250,250,200,.14),transparent 65%);filter:blur(40px);pointer-events:none}
-@media (prefers-reduced-motion:reduce){.code span{animation:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>404 · Reamnoream</title>
+  <meta name="theme-color" content="#c5c8cd">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/600.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/800.css">
+
+  <style>
+    /* ── Tokens ── */
+
+    :root {
+      --ink: #0b0b0d;
+      --bg: #c5c8cd;
+      --black: #0b0b0d;
+      --blue: rgb(63, 127, 255);
+      --orange: rgb(255, 127, 63);
+      --ring: 3px;
+      --fade: .7s;
+      --font: 'Poppins', system-ui, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --ink: #fff;
+      --bg: #1b1f27;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* ── Background ── */
+
+    canvas.layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    #sheet-old            { opacity: 0; transition: opacity var(--fade) ease; }
+    #sheet-old.is-visible { opacity: 1; transition: none; }
+
+    #light { mix-blend-mode: screen; }
+
+    /* ── Button ── */
+
+    @property --lit { syntax: '<color>'; inherits: true; initial-value: #fff; }
+
+    .button {
+      --lit: #fff;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 64px;
+      padding: 0 46px;
+      border: 0;
+      border-radius: 999px;
+      background-color: var(--black);
+      box-shadow: 0 0 0 var(--ring) var(--lit), 0 0 0 calc(var(--ring) * 2) var(--black);
+      color: var(--lit);
+      font: 800 20px/1 var(--font);
+      letter-spacing: .04em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .button:active        { transform: scale(.96); }
+    .button:focus-visible { outline: 2px solid var(--ink); outline-offset: calc(var(--ring) * 2 + 3px); }
+    .button.is-pressed    { animation: press-flash .3s steps(1, end); }
+
+    @keyframes press-flash  {
+      0%   { --lit: var(--blue); }
+      25%  { --lit: var(--orange); }
+      50%  { --lit: var(--blue); }
+      75%  { --lit: var(--orange); }
+      100% { --lit: #fff; }
+    }
+
+    /* ── Not found ── */
+
+    .lost {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: clamp(22px, 4vh, 36px);
+      padding: 24px;
+      color: var(--ink);
+      text-align: center;
+      font-family: var(--font);
+      transition: color var(--fade);
+    }
+    .lost-code {
+      margin: 0;
+      font-size: clamp(88px, 18vw, 200px);
+      font-weight: 800;
+      line-height: .9;
+      letter-spacing: -.03em;
+    }
+    .lost-text {
+      margin: 0;
+      font-size: clamp(16px, 2vw, 20px);
+      font-weight: 600;
+    }
+
+    @media (max-width: 640px) {
+      :root   { --ring: 2.5px; }
+      .button { height: 58px; padding: 0 40px; font-size: 18px; }
+    }
+  </style>
 </head>
+
 <body>
-<div class="glow" aria-hidden="true"></div>
-<main class="wrap">
-  <p class="eyebrow">Reamnoream™</p>
-  <div class="code" aria-label="404"><span>4</span><span>0</span><span>4</span></div>
-  <h1>That page is gone — this one isn't.</h1>
-  <p>Wrong turn, old link, or a chapter that hasn't been written yet.</p>
-  <a class="btn" href="/">← Back to Project Y</a>
-</main>
+  <!-- Background -->
+  <canvas class="layer" id="sheet" aria-hidden="true"></canvas>
+  <canvas class="layer" id="sheet-old" aria-hidden="true"></canvas>
+  <canvas class="layer" id="light" aria-hidden="true"></canvas>
+
+  <!-- Not found -->
+  <main class="lost">
+    <h1 class="lost-code">404</h1>
+    <p class="lost-text">Page not found</p>
+    <a class="button" id="home" href="/">Back</a>
+  </main>
+
+<script>
+'use strict';
+
+/* ── Data ── */
+
+const HOME = '/phd/';
+
+/* ── Look & feel ── */
+
+const THEMES = {
+  light: {
+    base:     [197, 200, 205],
+    grain:    7,
+    sheen:    .62,
+    glint:    1,
+    hotGlint: 1,
+    light:    [255, 255, 255],
+    speed:    .085,
+    icon:     '#0b0b0d',
+    meta:     '#c5c8cd',
+  },
+  dark: {
+    base:     [27, 31, 39],
+    grain:    5,
+    sheen:    .2,
+    glint:    .16,
+    hotGlint: .18,
+    light:    [168, 192, 230],
+    speed:    .055,
+    icon:     '#ffffff',
+    meta:     '#1b1f27',
+  },
+};
+
+const SHEET = { softGrain: .35 };
+const WAVES = { maxSize: 640, maxSizeOfScreen: .45, eddies: 3 };
+const DAYTIME = { from: 6, to: 18 };
+
+
+const FRAME_MS = 33;
+
+/* ── Helpers ── */
+
+const $ = id => document.getElementById(id);
+const prefersReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function createCanvas(w, h) {
+  const c = document.createElement('canvas');
+  if (w) { c.width = w; c.height = h; }
+  return c;
+}
+
+function viewportSize() {
+  const root = document.documentElement;
+  return [
+    Math.max(1, innerWidth || root.clientWidth || 0),
+    Math.max(1, innerHeight || root.clientHeight || 0),
+  ];
+}
+
+function onViewportResize(fn, delay = 150) {
+  let timer = 0;
+  let last = viewportSize().join('x');
+  const check = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const now = viewportSize().join('x');
+      if (now !== last) { last = now; fn(); }
+    }, delay);
+  };
+  addEventListener('resize', check);
+  if ('ResizeObserver' in window) new ResizeObserver(check).observe(document.documentElement);
+}
+
+function flash(button) {
+  button.classList.remove('is-pressed');
+  void button.offsetWidth;
+  button.classList.add('is-pressed');
+  button.onanimationend = () => button.classList.remove('is-pressed');
+}
+
+const gaussian = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732;
+
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+const ramp = (v, lo, hi) => (v <= lo ? 0 : v >= hi ? 1 : (v - lo) / (hi - lo));
+
+/* ── Theme ── */
+
+function themeForNow() {
+  const hour = new Date().getHours();
+  return hour >= DAYTIME.from && hour < DAYTIME.to ? 'light' : 'dark';
+}
+
+let theme = themeForNow();
+
+function applyThemeToPage() {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name=theme-color]').content = THEMES[theme].meta;
+}
+applyThemeToPage();
+
+/* ── Background ── */
+
+const surface = (() => {
+  const sheet    = $('sheet'),     sheetCtx    = sheet.getContext('2d');
+  const sheetOld = $('sheet-old'), sheetOldCtx = sheetOld.getContext('2d');
+  const light    = $('light'),     lightCtx    = light.getContext('2d');
+
+  const grainCanvas    = createCanvas();
+  const softCanvas     = createCanvas();
+  const glintCanvas    = createCanvas();
+  const hotGlintCanvas = createCanvas();
+  const hotLayer = createCanvas(), hotLayerCtx = hotLayer.getContext('2d');
+  const field    = createCanvas(), fieldCtx    = field.getContext('2d');
+  const hotField = createCanvas(), hotFieldCtx = hotField.getContext('2d');
+
+  const SEED = Math.floor(Math.random() * 1e4);
+
+  let W, H, dpr, lightDpr;
+  let grainW, grainH, noise;
+  let step, fieldW, fieldH;
+  let fieldImg, hotImg, values, scratch;
+  let waveTime = 0, lastSec = 0, fieldTintTheme = null;
+
+  /* ── grains ── */
+
+  function makeGrains() {
+    [W, H] = viewportSize();
+    dpr = Math.min(devicePixelRatio || 1, 3);
+
+    const grainScale = Math.max(1, dpr / 1.25);
+    grainW = Math.round(W * grainScale);
+    grainH = Math.round(H * grainScale);
+    noise = new Float32Array(grainW * grainH);
+
+    for (const c of [grainCanvas, glintCanvas, hotGlintCanvas]) { c.width = grainW; c.height = grainH; }
+    const glintCtx = glintCanvas.getContext('2d'), hotGlintCtx = hotGlintCanvas.getContext('2d');
+    const glintImg = glintCtx.createImageData(grainW, grainH);
+    const hotGlintImg = hotGlintCtx.createImageData(grainW, grainH);
+    const g = glintImg.data, hg = hotGlintImg.data;
+
+    for (let p = 0, i = 0; p < noise.length; p++, i += 4) {
+      const n = noise[p] = gaussian();
+      if (n > 1.8) { g[i] = g[i + 1] = g[i + 2] = 255;    g[i + 3] = Math.min(255, (n - 1.8) * 320); }
+      if (n > .9)  { hg[i] = hg[i + 1] = hg[i + 2] = 255; hg[i + 3] = Math.min(255, (n - .9) * 230); }
+    }
+    glintCtx.putImageData(glintImg, 0, 0);
+    hotGlintCtx.putImageData(hotGlintImg, 0, 0);
+
+    softCanvas.width = Math.ceil(W / 3);
+    softCanvas.height = Math.ceil(H / 3);
+    const softCtx = softCanvas.getContext('2d');
+    const softImg = softCtx.createImageData(softCanvas.width, softCanvas.height), s = softImg.data;
+    for (let i = 0; i < s.length; i += 4) {
+      s[i] = s[i + 1] = s[i + 2] = 128 + gaussian() * 22;
+      s[i + 3] = 255;
+    }
+    softCtx.putImageData(softImg, 0, 0);
+
+    lightDpr = Math.min(dpr, 2);
+    light.width = hotLayer.width = Math.round(W * lightDpr);
+    light.height = hotLayer.height = Math.round(H * lightDpr);
+
+    step = W < 700 ? 4 : 6;
+    fieldW = Math.ceil(W / step) + 1;
+    fieldH = Math.ceil(H / step) + 1;
+    field.width = hotField.width = fieldW;
+    field.height = hotField.height = fieldH;
+    fieldImg = fieldCtx.createImageData(fieldW, fieldH);
+    hotImg = hotFieldCtx.createImageData(fieldW, fieldH);
+    values = new Float32Array(fieldW * fieldH);
+    scratch = new Float32Array(fieldW * fieldH);
+    fieldTintTheme = null;
+  }
+
+  /* ── sheet ── */
+
+  function paintSheet(crossfade) {
+    const { base: [r, g, b], grain } = THEMES[theme];
+
+    if (crossfade && sheet.width) {
+      sheetOld.width = sheet.width;
+      sheetOld.height = sheet.height;
+      sheetOldCtx.drawImage(sheet, 0, 0);
+      sheetOld.classList.add('is-visible');
+      void sheetOld.offsetWidth;
+    }
+
+    const grainCtx = grainCanvas.getContext('2d');
+    const img = grainCtx.createImageData(grainW, grainH), px = img.data;
+    for (let p = 0, i = 0; p < noise.length; p++, i += 4) {
+      const v = noise[p] * grain;
+      px[i] = r + v; px[i + 1] = g + v; px[i + 2] = b + v; px[i + 3] = 255;
+    }
+    grainCtx.putImageData(img, 0, 0);
+
+    sheet.width = Math.round(W * dpr);
+    sheet.height = Math.round(H * dpr);
+    sheetCtx.imageSmoothingEnabled = true;
+    sheetCtx.imageSmoothingQuality = 'high';
+    sheetCtx.drawImage(grainCanvas, 0, 0, sheet.width, sheet.height);
+    sheetCtx.globalCompositeOperation = 'overlay';
+    sheetCtx.globalAlpha = SHEET.softGrain;
+    sheetCtx.drawImage(softCanvas, 0, 0, sheet.width, sheet.height);
+    sheetCtx.globalCompositeOperation = 'source-over';
+    sheetCtx.globalAlpha = 1;
+
+    if (crossfade) requestAnimationFrame(() => sheetOld.classList.remove('is-visible'));
+  }
+
+  /* ── waves ── */
+
+  function computeWaves(sec) {
+    const T = THEMES[theme];
+    if (lastSec) waveTime += Math.min(.1, sec - lastSec) * T.speed;
+    lastSec = sec;
+
+    if (fieldTintTheme !== theme) {
+      fieldTintTheme = theme;
+      const [lr, lg, lb] = T.light, d = fieldImg.data;
+      for (let o = 0; o < d.length; o += 4) { d[o] = lr; d[o + 1] = lg; d[o + 2] = lb; }
+    }
+
+    const t = waveTime;
+    const size0 = Math.min(WAVES.maxSize, Math.max(W, H) * WAVES.maxSizeOfScreen);
+    const dirX = Math.SQRT1_2, dirY = -Math.SQRT1_2;
+
+    const eddyR = Math.max(260, Math.min(W, H) * .42), eddyR2 = eddyR * eddyR;
+    const eddies = Array.from({ length: WAVES.eddies }, (_, i) => ({
+      x: W * (.12 + .76 * valueNoise(i * 7.31 + SEED, t * .045)),
+      y: H * (.12 + .76 * valueNoise(i * 3.77 + SEED + 50, t * .045 + 9)),
+      spin: (i % 2 ? -1 : 1) * (1.1 + .9 * valueNoise(i * 5.1, t * .03)),
+    }));
+
+    const strokeLength = (x, y, n) => {
+      const scale = 160 + 520 * hash2(n, SEED + 3);
+      return ramp(valueNoise(x / scale + n * 1.37, y / scale - n * .71 + t * .15), .24, .54);
+    };
+
+    for (let j = 0; j < fieldH; j++) {
+      for (let q = 0; q < fieldW; q++) {
+        let x = q * step, y = j * step;
+
+        for (const e of eddies) {
+          const ox = x - e.x, oy = y - e.y;
+          const a = e.spin * Math.exp(-(ox * ox + oy * oy) / eddyR2);
+          if (a > .002 || a < -.002) {
+            const c = Math.cos(a), s = Math.sin(a);
+            x = e.x + ox * c - oy * s;
+            y = e.y + ox * s + oy * c;
+          }
+        }
+
+        const bend = (valueNoise(x / 1000 + SEED, y / 1000 + t * .12) - .5) * 1.1
+                   + (valueNoise(x / 420, y / 420 - t * .2) - .5) * .3;
+        const size = size0 * (.21 + .65 * valueNoise(x / 900 + 40, y / 900 + t * .03));
+
+        const phase = (x * dirX + y * dirY) / size - t + bend;
+        const n = Math.floor(phase), f = phase - n;
+
+        const front = f * size;
+        const tail = Math.exp(-((1 - f) * size) / (10 + 44 * hash2(n + 1, SEED + 7)));
+        const edge = Math.exp(-(front * front) / (12 + 40 * hash2(n, SEED)));
+
+        const behind = tail * strokeLength(x, y, n + 1) * (.45 + .55 * hash2(n + 1, SEED));
+        const ahead  = edge * strokeLength(x, y, n)     * (.45 + .55 * hash2(n, SEED));
+        const v = merge(behind, ahead);
+        values[j * fieldW + q] = v > 1 ? 1 : v;
+      }
+    }
+
+    smooth(values, scratch, fieldW, fieldH, 2);
+
+    const d = fieldImg.data, h = hotImg.data;
+    for (let i = 0, o = 0; i < values.length; i++, o += 4) {
+      const v = values[i];
+      d[o + 3] = v * 255;
+      const hot = ramp(v, .45, .85);
+      h[o] = h[o + 1] = h[o + 2] = 255;
+      h[o + 3] = hot * hot * 255;
+    }
+    fieldCtx.putImageData(fieldImg, 0, 0);
+    hotFieldCtx.putImageData(hotImg, 0, 0);
+  }
+
+  function merge(a, b) { return a + b - a * b; }
+
+  function smooth(src, tmp, w, h, passes) {
+    for (let pass = 0; pass < passes; pass++) {
+      for (let j = 0; j < h; j++) {
+        const r = j * w;
+        for (let q = 0; q < w; q++) {
+          tmp[r + q] = (src[r + (q ? q - 1 : q)] + 2 * src[r + q] + src[r + (q < w - 1 ? q + 1 : q)]) * .25;
+        }
+      }
+      for (let j = 0; j < h; j++) {
+        const up = (j ? j - 1 : j) * w, mid = j * w, down = (j < h - 1 ? j + 1 : j) * w;
+        for (let q = 0; q < w; q++) src[mid + q] = (tmp[up + q] + 2 * tmp[mid + q] + tmp[down + q]) * .25;
+      }
+    }
+  }
+
+  /* ── light ── */
+
+  function drawLight(ms) {
+    const T = THEMES[theme];
+    computeWaves(ms / 1000);
+
+    const w = light.width, h = light.height;
+    const fw = fieldW * step * lightDpr, fh = fieldH * step * lightDpr;
+    const tint = `rgb(${T.light})`;
+    const ctx = lightCtx;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    ctx.globalAlpha = T.glint;
+    ctx.drawImage(glintCanvas, 0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(field, 0, 0, fw, fh);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = T.sheen;
+    ctx.drawImage(field, 0, 0, fw, fh);
+
+    const hc = hotLayerCtx;
+    hc.globalCompositeOperation = 'source-over';
+    hc.clearRect(0, 0, w, h);
+    hc.imageSmoothingEnabled = true;
+    hc.drawImage(hotGlintCanvas, 0, 0, w, h);
+    hc.globalCompositeOperation = 'source-atop';
+    hc.fillStyle = tint;
+    hc.fillRect(0, 0, w, h);
+    hc.globalCompositeOperation = 'destination-in';
+    hc.drawImage(hotField, 0, 0, fw, fh);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = T.hotGlint;
+    ctx.drawImage(hotLayer, 0, 0);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  /* ── run ── */
+
+  makeGrains();
+  paintSheet(false);
+
+  let lastFrame = 0;
+  function loop(ms) {
+    requestAnimationFrame(loop);
+    if (document.hidden || ms - lastFrame < FRAME_MS) return;
+    lastFrame = ms;
+    drawLight(ms);
+  }
+  if (prefersReducedMotion) drawLight(6000);
+  else requestAnimationFrame(loop);
+
+  onViewportResize(() => {
+    makeGrains();
+    paintSheet(false);
+    drawLight(performance.now());
+  });
+
+  return {
+    repaint() {
+      paintSheet(true);
+      if (prefersReducedMotion) drawLight(6000);
+    },
+  };
+})();
+
+/* ── Back ── */
+
+const home = $('home');
+home.href = HOME;
+home.addEventListener('click', e => {
+  e.preventDefault();
+  flash(home);
+  setTimeout(() => { location.href = HOME; }, 300);
+});
+</script>
 </body>
 </html>
