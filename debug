@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" class="is-gated">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Reamnoream</title>
+  <meta name="theme-color" content="#c5c8cd">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/600.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/800.css">
+
+  <style>
+    /* ── Tokens ── */
+
+    :root {
+      --ink: #0b0b0d;
+      --bg: #c5c8cd;
+      --black: #0b0b0d;
+      --blue: rgb(63, 127, 255);
+      --orange: rgb(255, 127, 63);
+
+      --ring: 3px;
+
+      --glass: rgba(255, 255, 255, .08);
+      --glass-blur: 9px;
+      --hairline: rgba(255, 255, 255, .45);
+      --fade: .7s;
+      --font: 'Poppins', system-ui, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --ink: #fff;
+      --bg: #1b1f27;
+      --glass: rgba(255, 255, 255, .025);
+      --hairline: rgba(255, 255, 255, .12);
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      transition: background var(--fade);
+    }
+
+    /* ── Shared pieces ── */
+
+    .glass {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+      transition: background var(--fade);
+    }
+
+    @property --lit { syntax: '<color>'; inherits: true; initial-value: #fff; }
+
+    .button,
+    .ringed {
+      --lit: #fff;
+      background-color: var(--black);
+      box-shadow: 0 0 0 var(--ring) var(--lit), 0 0 0 calc(var(--ring) * 2) var(--black);
+      color: var(--lit);
+    }
+
+    .button {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      font: 800 20px/1 var(--font);
+      letter-spacing: .04em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .button:active        { transform: scale(.96); }
+    .button:focus-visible { outline: 2px solid var(--ink); outline-offset: calc(var(--ring) * 2 + 3px); }
+    .button.is-pressed    { animation: press-flash .3s steps(1, end); }
+
+    @keyframes press-flash  {
+      0%   { --lit: var(--blue); }
+      25%  { --lit: var(--orange); }
+      50%  { --lit: var(--blue); }
+      75%  { --lit: var(--orange); }
+      100% { --lit: #fff; }
+    }
+
+    @keyframes color-blink  { 0% { color: var(--blue); }        50% { color: var(--orange); } }
+    @keyframes border-blink { 0% { border-color: var(--blue); } 50% { border-color: var(--orange); } }
+
+    /* ── Background ── */
+
+    canvas.layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    #sheet-old            { opacity: 0; transition: opacity var(--fade) ease; }
+    #sheet-old.is-visible { opacity: 1; transition: none; }
+
+    #light { mix-blend-mode: screen; }
+
+    #backdrop {
+      --fade-out: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .55) 36%, transparent 100%);
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      -webkit-mask-image: var(--fade-out);
+      mask-image: var(--fade-out);
+    }
+    .backdrop-media {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity .7s ease;
+    }
+    .backdrop-media.is-on { opacity: 1; }
+    .backdrop-media > * {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    /* ── Start screen → Loading → launcher ── */
+
+    .gate,
+    .loading {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 24px;
+      color: var(--ink);
+      text-align: center;
+      font-family: var(--font);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .gate[hidden],
+    .loading[hidden] { display: none; }
+
+    .gate {
+      gap: clamp(22px, 4vh, 36px);
+      cursor: pointer;
+      transition: color var(--fade), opacity .6s ease, transform .7s cubic-bezier(.3, .8, .3, 1);
+    }
+    .gate.is-leaving { opacity: 0; transform: scale(1.06); pointer-events: none; }
+
+    .gate-brand {
+      margin: 0;
+      font-size: clamp(46px, 9vw, 108px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -.02em;
+    }
+    .gate-start { height: 64px; padding: 0 46px; }
+    .gate-tagline {
+      margin: 0;
+      font-size: clamp(16px, 2vw, 20px);
+      font-weight: 600;
+    }
+
+    .loading {
+      --logo: clamp(110px, 22vmin, 180px);
+      gap: clamp(26px, 5vh, 40px);
+      pointer-events: none;
+      opacity: 0;
+      transition: color var(--fade), opacity .5s ease;
+    }
+    .loading.is-on { opacity: 1; }
+
+    .loading-logo {
+      width: var(--logo);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      font-size: calc(var(--logo) * .9);
+      font-weight: 800;
+      line-height: 1;
+    }
+    .loading-logo img,
+    .loading-logo canvas { width: 100%; height: 100%; object-fit: contain; }
+
+    .loading-dots   { display: flex; gap: 14px; }
+    .loading-dots i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .18;
+      transform: scale(.75);
+      transition: opacity .2s, transform .3s cubic-bezier(.3, 1.6, .5, 1);
+    }
+    .loading-dots i.is-done { opacity: 1; transform: none; }
+
+    .user, .status, .launcher, .info, .footer, #backdrop {
+      --rise-delay: .15s;
+      transition: color var(--fade),
+                  opacity .6s ease var(--rise-delay),
+                  translate .7s cubic-bezier(.2, .9, .3, 1) var(--rise-delay);
+    }
+    .launcher { --rise-delay: .25s; }
+    .info     { --rise-delay: .35s; }
+
+    html.is-gated .user,
+    html.is-gated .status,
+    html.is-gated .launcher,
+    html.is-gated .info,
+    html.is-gated .footer   { opacity: 0; translate: 0 18px; pointer-events: none; }
+    html.is-gated #backdrop { opacity: 0; }
+
+    /* ── Header ── */
+
+    .user {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(18px, env(safe-area-inset-left));
+      z-index: 10;
+      height: 40px;
+      max-width: calc(100vw - 280px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--ink);
+      font-family: var(--font);
+    }
+    .avatar {
+      --ring: 2.5px;
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background-position: center;
+      background-size: cover;
+    }
+    .avatar canvas { width: 100%; height: 100%; display: block; }
+    .user-name {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    html.has-backdrop:not(.is-gated) .user      { color: #fff; }
+    html.has-backdrop:not(.is-gated) .user-name { text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+
+    .status {
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) - 2px);
+      right: calc(max(18px, env(safe-area-inset-right)) + 2px);
+      z-index: 30;
+      box-sizing: border-box;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 16px 0 2px;
+      border-radius: 999px;
+      font-family: var(--font);
+    }
+    .status button {
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      transition: background .2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .status button:hover         { background: rgba(255, 255, 255, .14); }
+    .status button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+    .theme-toggle svg { width: 21px; height: 21px; overflow: visible; }
+    .theme-toggle .sun,
+    .theme-toggle .moon {
+      transform-origin: 12px 12px;
+      transition: transform .5s cubic-bezier(.3, 1.3, .5, 1), opacity .3s;
+    }
+    html[data-theme="light"] .theme-toggle .moon { opacity: 0; transform: rotate(-70deg) scale(.4); }
+    html[data-theme="dark"]  .theme-toggle .sun  { opacity: 0; transform: rotate(70deg) scale(.4); }
+
+    .visualizer       { width: 40px; height: 40px; display: grid; place-items: center; }
+    .visualizer .bars { height: 16px; display: flex; align-items: flex-end; gap: 2.5px; }
+    .visualizer i {
+      display: block;
+      width: 3.5px;
+      height: var(--h, 50%);
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .clock {
+      padding: 0 4px 0 6px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Launcher row ── */
+
+    .launcher {
+      --card: 160px;
+      --card-h: calc(var(--card) * 4 / 3);
+      --border: 10px;
+      --inset: 5px;
+      --radius: 22px;
+      --gap: 18px;
+      --dim: .8;
+      --no-size: 34px;
+      --nav-size: 46px;
+      --nav-edge: max(18px, 2vw);
+      --nav-gap: 16px;
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+      left: 0;
+      right: 0;
+      z-index: 5;
+      font-family: var(--font);
+    }
+    .launcher-stage {
+      position: relative;
+      height: calc(var(--no-size) + 8px + var(--card-h) + 10px);
+      margin: 0 calc(var(--nav-edge) + var(--nav-size) + 2 * var(--ring) + var(--nav-gap));
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .slot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(var(--card) * var(--dim));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      transition: transform .45s cubic-bezier(.25, .9, .3, 1), width .45s cubic-bezier(.25, .9, .3, 1), opacity .3s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .slot.is-selected   { width: var(--card); }
+    .slot.is-past       { opacity: 0; pointer-events: none; }
+    .slot:focus-visible { outline: none; }
+
+    .slot-no {
+      display: block;
+      min-height: 1em;
+      color: var(--blue);
+      font-size: var(--no-size);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: .01em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slot-card {
+      box-sizing: border-box;
+      display: block;
+      width: var(--card);
+      height: var(--card-h);
+      padding: var(--inset);
+      border: var(--border) solid var(--blue);
+      border-radius: var(--radius);
+      transform: scale(var(--dim));
+      transform-origin: 0 0;
+      transition: transform .45s cubic-bezier(.3, 1.2, .5, 1), background var(--fade);
+    }
+    .slot.is-selected .slot-card { transform: none; animation: border-blink 1s steps(1, end) infinite; }
+    .slot.is-selected .slot-no   { animation: color-blink 1s steps(1, end) infinite; }
+
+    .slot-art {
+      position: relative;
+      display: block;
+      width: calc(var(--card) - 2 * (var(--border) + var(--inset)));
+      height: calc(var(--card-h) - 2 * (var(--border) + var(--inset)));
+      overflow: hidden;
+      border-radius: max(4px, calc(var(--radius) - var(--border) - var(--inset)));
+    }
+    .slot-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .launcher-nav {
+      position: absolute;
+      top: calc(var(--no-size) + 8px + var(--card-h) / 2);
+      z-index: 2;
+      width: var(--nav-size);
+      height: var(--nav-size);
+      margin-top: calc(var(--nav-size) / -2);
+    }
+    .launcher-nav svg  { width: 22px; height: 22px; }
+    .launcher-nav.prev { left: var(--nav-edge); }
+    .launcher-nav.next { right: var(--nav-edge); }
+
+    /* ── Lower half ── */
+
+    .info {
+      position: fixed;
+      top: var(--info-y, 55vh);
+      left: var(--info-x, 96px);
+      right: max(24px, 6vw);
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 30px);
+      z-index: 5;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      overflow: hidden;
+      color: var(--ink);
+      font-family: var(--font);
+      pointer-events: none;
+    }
+    .info-kicker {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+    .info-title {
+      margin: 0 0 10px;
+      font-size: clamp(34px, 4.4vw, 58px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -.01em;
+    }
+    .info-text {
+      margin: 0 0 16px;
+      font-size: 17px;
+      font-weight: 500;
+      line-height: 1.65;
+    }
+    .info-play         { height: 50px; margin: 6px 0 0 6px; padding: 0 38px; font-size: 18px; pointer-events: auto; }
+    .info-play[hidden] { display: none; }
+
+    .info-extra {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .letter {
+      flex: 0 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      border-radius: 22px;
+      box-shadow: inset 0 0 0 1px var(--hairline);
+      pointer-events: auto;
+    }
+    .letter-scroll {
+      --edge: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 24px), transparent);
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 26px 32px 30px;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.75;
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent;
+      -webkit-mask-image: var(--edge);
+      mask-image: var(--edge);
+    }
+    .letter-scroll p    { margin: 0 0 14px; }
+    .letter-greeting    { font-size: 21px; font-weight: 700; }
+    .letter-end         { margin-top: 26px; text-align: right; }
+    .letter-end p       { margin: 0; }
+    .letter-signature   { font-size: 22px; font-weight: 800; }
+
+    .link-buttons {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 20px;
+      padding: 10px 6px;
+      pointer-events: auto;
+    }
+    .link-buttons .button { height: 50px; padding: 0 34px; font-size: 18px; }
+
+    .contact    { display: grid; gap: 18px; margin: 4px 0 0; font-size: 17px; line-height: 1.6; }
+    .contact dt { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+    .contact dd { margin: 0; font-weight: 500; }
+    .contact a  { color: inherit; text-underline-offset: 4px; pointer-events: auto; }
+
+    .footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 5;
+      margin: 0;
+      color: var(--ink);
+      font: 600 12.5px/1.4 var(--font);
+      letter-spacing: .02em;
+      text-align: center;
+    }
+
+    /* ── Phones ── */
+
+    @media (max-width: 640px) {
+      :root { --ring: 2.5px; }
+
+      .gate-start { height: 58px; padding: 0 40px; font-size: 18px; }
+
+      .user      { left: max(14px, env(safe-area-inset-left)); gap: 10px; max-width: calc(100vw - 205px); }
+      .avatar    { width: 30px; height: 30px; }
+      .user-name { font-size: 13px; }
+
+      .status {
+        top: max(14px, env(safe-area-inset-top));
+        right: calc(max(14px, env(safe-area-inset-right)) + 2px);
+        height: 40px;
+        gap: 0;
+        padding: 0 12px 0 2px;
+      }
+      .status button,
+      .visualizer { width: 36px; height: 36px; }
+      .clock      { font-size: 15px; }
+
+      .launcher {
+        --card: 150px;
+        --border: 5px;
+        --radius: 16px;
+        --gap: 10px;
+        --dim: .72;
+        --no-size: 26px;
+        --nav-size: 38px;
+        --nav-edge: 10px;
+        --nav-gap: 8px;
+        top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+      }
+      .slot { gap: 6px; }
+
+      .info        { left: 18px; right: 18px; }
+      .info-kicker { font-size: 13px; }
+      .info-title  { font-size: 32px; }
+      .info-text   { font-size: 15px; line-height: 1.6; }
+      .info-play   { height: 46px; padding: 0 32px; font-size: 16px; }
+
+      .letter-scroll        { padding: 20px 22px 24px; font-size: 15px; line-height: 1.7; }
+      .letter-greeting      { font-size: 19px; }
+      .letter-signature     { font-size: 20px; }
+      .link-buttons         { gap: 18px; }
+      .link-buttons .button { height: 46px; padding: 0 26px; font-size: 16px; }
+      .contact              { font-size: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Background -->
+  <canvas class="layer" id="sheet" aria-hidden="true"></canvas>
+  <canvas class="layer" id="sheet-old" aria-hidden="true"></canvas>
+  <canvas class="layer" id="light" aria-hidden="true"></canvas>
+  <div id="backdrop" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <div class="user">
+    <span class="avatar ringed" id="avatar"></span>
+    <span class="user-name" id="user-name"></span>
+  </div>
+
+  <div class="status ringed">
+    <button class="theme-toggle" id="theme-toggle" aria-label="Switch light / dark mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun">
+          <circle cx="12" cy="12" r="4.2"/>
+          <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>
+        </g>
+        <g class="moon">
+          <path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" fill="currentColor" stroke="none"/>
+        </g>
+      </svg>
+    </button>
+    <span class="visualizer" id="visualizer" role="img" aria-label="Site sound level">
+      <span class="bars"><i></i><i></i><i></i><i></i></span>
+    </span>
+    <span class="clock" id="clock">--:--</span>
+  </div>
+
+  <!-- Start screen -->
+  <section class="gate" id="gate" aria-label="Start">
+    <h1 class="gate-brand">Reamnoream</h1>
+    <button class="gate-start button" id="gate-start" type="button">Start</button>
+    <p class="gate-tagline">Web Launcher</p>
+  </section>
+
+  <!-- Loading -->
+  <section class="loading" id="loading" aria-label="Loading" hidden>
+    <div class="loading-logo" id="loading-logo">R</div>
+    <div class="loading-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </section>
+
+  <!-- Launcher row -->
+  <section class="launcher" aria-label="Library">
+    <div class="launcher-stage" id="launcher-stage" role="listbox" aria-label="Games and pages"></div>
+    <button class="launcher-nav prev button" id="launcher-prev" aria-label="Previous">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button class="launcher-nav next button" id="launcher-next" aria-label="Next">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </section>
+
+  <!-- Lower half -->
+  <section class="info" id="info" aria-live="polite">
+    <p class="info-kicker" id="info-kicker"></p>
+    <h1 class="info-title" id="info-title"></h1>
+    <p class="info-text" id="info-text"></p>
+    <a class="info-play button" id="info-play" target="_blank" rel="noopener" hidden>Play</a>
+    <div class="info-extra" id="info-extra"></div>
+  </section>
+
+  <footer class="footer" id="footer"></footer>
+
+<script>
+'use strict';
+
+/* ── Data ── */
+
+const GAMES = [
+  {
+    order:       1,
+    status:      null,
+    name:        'Web Demo',
+    icon:        null,
+    background:  null,
+    music:       null,
+    description: 'In Development',
+    link:        'https://www.reamnoream.com',
+  },
+  {
+    order:       2,
+    status:      null,
+    name:        'Web Demo',
+    icon:        null,
+    background:  null,
+    music:       null,
+    description: 'In Development',
+    link:        'https://www.reamnoream.com',
+  },
+  {
+    order:       3,
+    status:      null,
+    name:        'Web Demo',
+    icon:        null,
+    background:  null,
+    music:       null,
+    description: 'In Development',
+    link:        'https://www.reamnoream.com',
+  },
+];
+
+const PAGES = [
+  {
+    name:       'About',
+    icon:       null,
+    background: null,
+    music:      null,
+    letter: {
+      greeting:  'Dear Visitors,',
+      body: [
+        '?',
+        '?',
+        '?',
+      ],
+      closing:   'With heartfelt thanks',
+      signature: 'Reamnoream',
+    },
+  },
+  {
+    name:       'Social Media',
+    icon:       null,
+    background: null,
+    music:      null,
+    buttons: [
+      { label: 'YouTube', link: 'https://www.reamnoream.com' },
+      { label: 'X',       link: 'https://www.reamnoream.com' },
+      { label: 'Discord', link: 'https://www.reamnoream.com' },
+    ],
+  },
+  {
+    name:       'Contact',
+    icon:       null,
+    background: null,
+    music:      null,
+    contact: {
+      address: 'Neuron 414, Synaptic Street, Hippocampus Alley, Memory Cortex, Brain City, My Dream 14141',
+      email:   'contact@reamnoream.com',
+    },
+  },
+];
+
+const RESOURCES = {
+  folder:      'resource/',
+  placeholder: 'placeholder.png',
+
+  menu: {
+    name:    'Web Launcher',
+    picture: null,
+  },
+
+  loading: {
+    logo:  null,
+    sound: 'web_luancher.mp3',
+  },
+
+  sounds: {
+    arrows: 'switch.mp3',
+    play:   'click.mp3',
+    theme:  'toggle.mp3',
+  },
+
+  copyright: `© ${new Date().getFullYear()} Reamnoream. All rights reserved.`,
+};
+
+/* ── Look & feel ── */
+
+const THEMES = {
+  light: {
+    base:     [197, 200, 205],
+    grain:    7,
+    sheen:    .62,
+    glint:    1,
+    hotGlint: 1,
+    light:    [255, 255, 255],
+    speed:    .085,
+    icon:     '#0b0b0d',
+    meta:     '#c5c8cd',
+  },
+  dark: {
+    base:     [27, 31, 39],
+    grain:    5,
+    sheen:    .2,
+    glint:    .16,
+    hotGlint: .18,
+    light:    [168, 192, 230],
+    speed:    .055,
+    icon:     '#ffffff',
+    meta:     '#1b1f27',
+  },
+};
+
+const SHEET = { softGrain: .35 };
+const WAVES = { maxSize: 640, maxSizeOfScreen: .45, eddies: 3 };
+const DAYTIME = { from: 6, to: 18 };
+
+const BACKDROP_BLUR = [
+  { px: 12, from: .1, to: .5 },
+  { px: 40, from: .4, to: .9 },
+];
+
+const LOADING_DOT_MS = 500;
+const FRAME_MS = 33;
+
+/* ── Helpers ── */
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const prefersReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function createCanvas(w, h) {
+  const c = document.createElement('canvas');
+  if (w) { c.width = w; c.height = h; }
+  return c;
+}
+
+function viewportSize() {
+  const root = document.documentElement;
+  return [
+    Math.max(1, innerWidth || root.clientWidth || 0),
+    Math.max(1, innerHeight || root.clientHeight || 0),
+  ];
+}
+
+const isPhone = () => viewportSize()[0] <= 640;
+
+function onViewportResize(fn, delay = 150) {
+  let timer = 0;
+  let last = viewportSize().join('x');
+  const check = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const now = viewportSize().join('x');
+      if (now !== last) { last = now; fn(); }
+    }, delay);
+  };
+  addEventListener('resize', check);
+  if ('ResizeObserver' in window) new ResizeObserver(check).observe(document.documentElement);
+}
+
+const loadImage = src => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
+});
+
+const sizeOf = src => [
+  src.naturalWidth || src.videoWidth || src.width,
+  src.naturalHeight || src.videoHeight || src.height,
+];
+
+function drawCover(canvas, src) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, [w, h] = sizeOf(src);
+  const k = Math.max(W / w, H / h);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
+}
+
+function drawShape(canvas, src, color, scale) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, [w, h] = sizeOf(src);
+  const k = Math.min(W * scale / w, H * scale / h);
+  ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function flash(button) {
+  button.classList.remove('is-pressed');
+  void button.offsetWidth;
+  button.classList.add('is-pressed');
+  button.onanimationend = () => button.classList.remove('is-pressed');
+}
+
+const gaussian = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732;
+
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+const ramp = (v, lo, hi) => (v <= lo ? 0 : v >= hi ? 1 : (v - lo) / (hi - lo));
+
+/* ── Items ── */
+
+const fileUrl = name =>
+  !name || /^(data:|blob:|https?:|\/)/i.test(name) ? name : RESOURCES.folder + name;
+
+const loadPlaceholder = () => loadImage(fileUrl(RESOURCES.placeholder));
+
+const withFiles = item => ({
+  ...item,
+  icon:       fileUrl(item.icon),
+  background: fileUrl(item.background),
+  music:      fileUrl(item.music),
+});
+
+const ITEMS = [
+  ...[...GAMES].sort((a, b) => a.order - b.order).map(game => ({ ...withFiles(game), number: game.order })),
+  ...PAGES.map(page => ({ ...withFiles(page), number: null })),
+];
+
+/* ── Theme ── */
+
+function themeForNow() {
+  const hour = new Date().getHours();
+  return hour >= DAYTIME.from && hour < DAYTIME.to ? 'light' : 'dark';
+}
+
+let theme = themeForNow();
+
+function applyThemeToPage() {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name=theme-color]').content = THEMES[theme].meta;
+}
+applyThemeToPage();
+
+/* ── Audio ── */
+
+const audio = (() => {
+  let ctx = null, master = null, analyser = null;
+  const whenStarted = [];
+
+  function ensure() {
+    if (!ctx) {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+      master = ctx.createGain();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = .7;
+      master.connect(analyser);
+      analyser.connect(ctx.destination);
+      whenStarted.splice(0).forEach(job => job(ctx));
+    }
+    if (ctx.state !== 'running') ctx.resume();
+    return ctx;
+  }
+
+  function sample(src) {
+    let buffer = null, missing = false;
+    const file = location.protocol === 'file:'
+      ? Promise.resolve(null)
+      : fetch(src)
+        .then(r => {
+          if (r.ok) return r.arrayBuffer();
+          missing = true;
+          return null;
+        })
+        .catch(() => null);
+    const decode = c => file
+      .then(data => data && c.decodeAudioData(data))
+      .then(decoded => { buffer = decoded || null; })
+      .catch(() => {});
+    if (ctx) decode(ctx);
+    else whenStarted.push(decode);
+
+    return () => {
+      const c = ensure();
+      if (!c || missing) return;
+      if (buffer) {
+        const source = c.createBufferSource();
+        source.buffer = buffer;
+        source.connect(master);
+        source.start();
+      } else {
+        new Audio(src).play().catch(() => {});
+      }
+    };
+  }
+
+  function connect(el) {
+    if (el._routed || !ensure() || ctx.state !== 'running') return;
+    const sameSite = /^https?:$/.test(location.protocol)
+      && new URL(el.currentSrc || el.src, location.href).origin === location.origin;
+    if (!sameSite) return;
+    try { ctx.createMediaElementSource(el).connect(master); el._routed = true; } catch {}
+  }
+
+  return {
+    get analyser() { return analyser; },
+    ensure,
+    connect,
+    sample,
+  };
+})();
+
+const sounds = (() => {
+  const soundOf = name => (name ? audio.sample(fileUrl(name)) : () => {});
+  const files = RESOURCES.sounds;
+  return {
+    move:  soundOf(files.arrows),
+    play:  soundOf(files.play),
+    theme: soundOf(files.theme),
+  };
+})();
+
+/* ── Background ── */
+
+const surface = (() => {
+  const sheet    = $('sheet'),     sheetCtx    = sheet.getContext('2d');
+  const sheetOld = $('sheet-old'), sheetOldCtx = sheetOld.getContext('2d');
+  const light    = $('light'),     lightCtx    = light.getContext('2d');
+
+  const grainCanvas    = createCanvas();
+  const softCanvas     = createCanvas();
+  const glintCanvas    = createCanvas();
+  const hotGlintCanvas = createCanvas();
+  const hotLayer = createCanvas(), hotLayerCtx = hotLayer.getContext('2d');
+  const field    = createCanvas(), fieldCtx    = field.getContext('2d');
+  const hotField = createCanvas(), hotFieldCtx = hotField.getContext('2d');
+
+  const SEED = Math.floor(Math.random() * 1e4);
+
+  let W, H, dpr, lightDpr;
+  let grainW, grainH, noise;
+  let step, fieldW, fieldH;
+  let fieldImg, hotImg, values, scratch;
+  let waveTime = 0, lastSec = 0, fieldTintTheme = null;
+
+  /* ── grains ── */
+
+  function makeGrains() {
+    [W, H] = viewportSize();
+    dpr = Math.min(devicePixelRatio || 1, 3);
+
+    const grainScale = Math.max(1, dpr / 1.25);
+    grainW = Math.round(W * grainScale);
+    grainH = Math.round(H * grainScale);
+    noise = new Float32Array(grainW * grainH);
+
+    for (const c of [grainCanvas, glintCanvas, hotGlintCanvas]) { c.width = grainW; c.height = grainH; }
+    const glintCtx = glintCanvas.getContext('2d'), hotGlintCtx = hotGlintCanvas.getContext('2d');
+    const glintImg = glintCtx.createImageData(grainW, grainH);
+    const hotGlintImg = hotGlintCtx.createImageData(grainW, grainH);
+    const g = glintImg.data, hg = hotGlintImg.data;
+
+    for (let p = 0, i = 0; p < noise.length; p++, i += 4) {
+      const n = noise[p] = gaussian();
+      if (n > 1.8) { g[i] = g[i + 1] = g[i + 2] = 255;    g[i + 3] = Math.min(255, (n - 1.8) * 320); }
+      if (n > .9)  { hg[i] = hg[i + 1] = hg[i + 2] = 255; hg[i + 3] = Math.min(255, (n - .9) * 230); }
+    }
+    glintCtx.putImageData(glintImg, 0, 0);
+    hotGlintCtx.putImageData(hotGlintImg, 0, 0);
+
+    softCanvas.width = Math.ceil(W / 3);
+    softCanvas.height = Math.ceil(H / 3);
+    const softCtx = softCanvas.getContext('2d');
+    const softImg = softCtx.createImageData(softCanvas.width, softCanvas.height), s = softImg.data;
+    for (let i = 0; i < s.length; i += 4) {
+      s[i] = s[i + 1] = s[i + 2] = 128 + gaussian() * 22;
+      s[i + 3] = 255;
+    }
+    softCtx.putImageData(softImg, 0, 0);
+
+    lightDpr = Math.min(dpr, 2);
+    light.width = hotLayer.width = Math.round(W * lightDpr);
+    light.height = hotLayer.height = Math.round(H * lightDpr);
+
+    step = W < 700 ? 4 : 6;
+    fieldW = Math.ceil(W / step) + 1;
+    fieldH = Math.ceil(H / step) + 1;
+    field.width = hotField.width = fieldW;
+    field.height = hotField.height = fieldH;
+    fieldImg = fieldCtx.createImageData(fieldW, fieldH);
+    hotImg = hotFieldCtx.createImageData(fieldW, fieldH);
+    values = new Float32Array(fieldW * fieldH);
+    scratch = new Float32Array(fieldW * fieldH);
+    fieldTintTheme = null;
+  }
+
+  /* ── sheet ── */
+
+  function paintSheet(crossfade) {
+    const { base: [r, g, b], grain } = THEMES[theme];
+
+    if (crossfade && sheet.width) {
+      sheetOld.width = sheet.width;
+      sheetOld.height = sheet.height;
+      sheetOldCtx.drawImage(sheet, 0, 0);
+      sheetOld.classList.add('is-visible');
+      void sheetOld.offsetWidth;
+    }
+
+    const grainCtx = grainCanvas.getContext('2d');
+    const img = grainCtx.createImageData(grainW, grainH), px = img.data;
+    for (let p = 0, i = 0; p < noise.length; p++, i += 4) {
+      const v = noise[p] * grain;
+      px[i] = r + v; px[i + 1] = g + v; px[i + 2] = b + v; px[i + 3] = 255;
+    }
+    grainCtx.putImageData(img, 0, 0);
+
+    sheet.width = Math.round(W * dpr);
+    sheet.height = Math.round(H * dpr);
+    sheetCtx.imageSmoothingEnabled = true;
+    sheetCtx.imageSmoothingQuality = 'high';
+    sheetCtx.drawImage(grainCanvas, 0, 0, sheet.width, sheet.height);
+    sheetCtx.globalCompositeOperation = 'overlay';
+    sheetCtx.globalAlpha = SHEET.softGrain;
+    sheetCtx.drawImage(softCanvas, 0, 0, sheet.width, sheet.height);
+    sheetCtx.globalCompositeOperation = 'source-over';
+    sheetCtx.globalAlpha = 1;
+
+    if (crossfade) requestAnimationFrame(() => sheetOld.classList.remove('is-visible'));
+  }
+
+  /* ── waves ── */
+
+  function computeWaves(sec) {
+    const T = THEMES[theme];
+    if (lastSec) waveTime += Math.min(.1, sec - lastSec) * T.speed;
+    lastSec = sec;
+
+    if (fieldTintTheme !== theme) {
+      fieldTintTheme = theme;
+      const [lr, lg, lb] = T.light, d = fieldImg.data;
+      for (let o = 0; o < d.length; o += 4) { d[o] = lr; d[o + 1] = lg; d[o + 2] = lb; }
+    }
+
+    const t = waveTime;
+    const size0 = Math.min(WAVES.maxSize, Math.max(W, H) * WAVES.maxSizeOfScreen);
+    const dirX = Math.SQRT1_2, dirY = -Math.SQRT1_2;
+
+    const eddyR = Math.max(260, Math.min(W, H) * .42), eddyR2 = eddyR * eddyR;
+    const eddies = Array.from({ length: WAVES.eddies }, (_, i) => ({
+      x: W * (.12 + .76 * valueNoise(i * 7.31 + SEED, t * .045)),
+      y: H * (.12 + .76 * valueNoise(i * 3.77 + SEED + 50, t * .045 + 9)),
+      spin: (i % 2 ? -1 : 1) * (1.1 + .9 * valueNoise(i * 5.1, t * .03)),
+    }));
+
+    const strokeLength = (x, y, n) => {
+      const scale = 160 + 520 * hash2(n, SEED + 3);
+      return ramp(valueNoise(x / scale + n * 1.37, y / scale - n * .71 + t * .15), .24, .54);
+    };
+
+    for (let j = 0; j < fieldH; j++) {
+      for (let q = 0; q < fieldW; q++) {
+        let x = q * step, y = j * step;
+
+        for (const e of eddies) {
+          const ox = x - e.x, oy = y - e.y;
+          const a = e.spin * Math.exp(-(ox * ox + oy * oy) / eddyR2);
+          if (a > .002 || a < -.002) {
+            const c = Math.cos(a), s = Math.sin(a);
+            x = e.x + ox * c - oy * s;
+            y = e.y + ox * s + oy * c;
+          }
+        }
+
+        const bend = (valueNoise(x / 1000 + SEED, y / 1000 + t * .12) - .5) * 1.1
+                   + (valueNoise(x / 420, y / 420 - t * .2) - .5) * .3;
+        const size = size0 * (.21 + .65 * valueNoise(x / 900 + 40, y / 900 + t * .03));
+
+        const phase = (x * dirX + y * dirY) / size - t + bend;
+        const n = Math.floor(phase), f = phase - n;
+
+        const front = f * size;
+        const tail = Math.exp(-((1 - f) * size) / (10 + 44 * hash2(n + 1, SEED + 7)));
+        const edge = Math.exp(-(front * front) / (12 + 40 * hash2(n, SEED)));
+
+        const behind = tail * strokeLength(x, y, n + 1) * (.45 + .55 * hash2(n + 1, SEED));
+        const ahead  = edge * strokeLength(x, y, n)     * (.45 + .55 * hash2(n, SEED));
+        const v = merge(behind, ahead);
+        values[j * fieldW + q] = v > 1 ? 1 : v;
+      }
+    }
+
+    smooth(values, scratch, fieldW, fieldH, 2);
+
+    const d = fieldImg.data, h = hotImg.data;
+    for (let i = 0, o = 0; i < values.length; i++, o += 4) {
+      const v = values[i];
+      d[o + 3] = v * 255;
+      const hot = ramp(v, .45, .85);
+      h[o] = h[o + 1] = h[o + 2] = 255;
+      h[o + 3] = hot * hot * 255;
+    }
+    fieldCtx.putImageData(fieldImg, 0, 0);
+    hotFieldCtx.putImageData(hotImg, 0, 0);
+  }
+
+  function merge(a, b) { return a + b - a * b; }
+
+  function smooth(src, tmp, w, h, passes) {
+    for (let pass = 0; pass < passes; pass++) {
+      for (let j = 0; j < h; j++) {
+        const r = j * w;
+        for (let q = 0; q < w; q++) {
+          tmp[r + q] = (src[r + (q ? q - 1 : q)] + 2 * src[r + q] + src[r + (q < w - 1 ? q + 1 : q)]) * .25;
+        }
+      }
+      for (let j = 0; j < h; j++) {
+        const up = (j ? j - 1 : j) * w, mid = j * w, down = (j < h - 1 ? j + 1 : j) * w;
+        for (let q = 0; q < w; q++) src[mid + q] = (tmp[up + q] + 2 * tmp[mid + q] + tmp[down + q]) * .25;
+      }
+    }
+  }
+
+  /* ── light ── */
+
+  function drawLight(ms) {
+    const T = THEMES[theme];
+    computeWaves(ms / 1000);
+
+    const w = light.width, h = light.height;
+    const fw = fieldW * step * lightDpr, fh = fieldH * step * lightDpr;
+    const tint = `rgb(${T.light})`;
+    const ctx = lightCtx;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    ctx.globalAlpha = T.glint;
+    ctx.drawImage(glintCanvas, 0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(field, 0, 0, fw, fh);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = T.sheen;
+    ctx.drawImage(field, 0, 0, fw, fh);
+
+    const hc = hotLayerCtx;
+    hc.globalCompositeOperation = 'source-over';
+    hc.clearRect(0, 0, w, h);
+    hc.imageSmoothingEnabled = true;
+    hc.drawImage(hotGlintCanvas, 0, 0, w, h);
+    hc.globalCompositeOperation = 'source-atop';
+    hc.fillStyle = tint;
+    hc.fillRect(0, 0, w, h);
+    hc.globalCompositeOperation = 'destination-in';
+    hc.drawImage(hotField, 0, 0, fw, fh);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = T.hotGlint;
+    ctx.drawImage(hotLayer, 0, 0);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  /* ── run ── */
+
+  makeGrains();
+  paintSheet(false);
+
+  let lastFrame = 0;
+  function loop(ms) {
+    requestAnimationFrame(loop);
+    if (document.hidden || ms - lastFrame < FRAME_MS) return;
+    lastFrame = ms;
+    drawLight(ms);
+  }
+  if (prefersReducedMotion) drawLight(6000);
+  else requestAnimationFrame(loop);
+
+  onViewportResize(() => {
+    makeGrains();
+    paintSheet(false);
+    drawLight(performance.now());
+  });
+
+  return {
+    repaint() {
+      paintSheet(true);
+      if (prefersReducedMotion) drawLight(6000);
+    },
+  };
+})();
+
+/* ── Game backdrop ── */
+
+const backdrop = (() => {
+  const box = $('backdrop');
+  const layers = new Map();
+  const tracks = new Map();
+  let shownIndex = null;
+  let unlocked = false;
+
+  const isVideo = src => /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(src);
+
+  /* ── blur ── */
+
+  const scratch = new Map();
+
+  function scratchCanvas(role, w, h) {
+    const key = `${role} ${w}x${h}`;
+    if (!scratch.has(key)) scratch.set(key, createCanvas(w, h));
+    return scratch.get(key);
+  }
+
+  function copyScaled(to, from) {
+    const ctx = to.getContext('2d');
+    ctx.globalCompositeOperation = 'copy';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(from, 0, 0, to.width, to.height);
+  }
+
+  function blurred(src, px, dpr) {
+    const sizes = [];
+    let w = src.width, h = src.height;
+    while (w / 2 >= src.width / (px * dpr) && w > 2 && h > 2) {
+      w = Math.round(w / 2);
+      h = Math.round(h / 2);
+      sizes.push([w, h]);
+    }
+    let from = src;
+    for (const [w, h] of sizes) {
+      const c = scratchCanvas('down', w, h);
+      copyScaled(c, from);
+      from = c;
+    }
+    for (const [w, h] of sizes.slice(0, -1).reverse()) {
+      const c = scratchCanvas('up', w, h);
+      copyScaled(c, from);
+      from = c;
+    }
+    const out = scratchCanvas('out', src.width, src.height);
+    copyScaled(out, from);
+    return out;
+  }
+
+  function bake(canvas, source, maxDpr) {
+    const dpr = Math.min(devicePixelRatio || 1, maxDpr), [vw, vh] = viewportSize();
+    const W = Math.round(vw * dpr), H = Math.round(vh * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    drawCover(canvas, source);
+
+    for (const { px, from, to } of BACKDROP_BLUR) {
+      const soft = blurred(canvas, px, dpr), softCtx = soft.getContext('2d');
+      const band = softCtx.createLinearGradient(0, H * from, 0, H * to);
+      band.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      band.addColorStop(1, '#000');
+      softCtx.globalCompositeOperation = 'destination-in';
+      softCtx.fillStyle = band;
+      softCtx.fillRect(0, 0, W, H);
+      ctx.drawImage(soft, 0, 0);
+    }
+  }
+
+  /* ── layers ── */
+
+  function layerFor(i) {
+    if (layers.has(i)) return layers.get(i);
+    const src = ITEMS[i].background;
+    const el = document.createElement('div');
+    const canvas = createCanvas();
+    const layer = { el, video: null, failed: false, paint: () => {} };
+    const fail = () => {
+      layer.failed = true;
+      el.classList.remove('is-on');
+      if (layers.get(shownIndex) === layer) document.documentElement.classList.remove('has-backdrop');
+    };
+    el.className = 'backdrop-media';
+
+    if (isVideo(src)) {
+      const video = layer.video = document.createElement('video');
+      Object.assign(video, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', src });
+      video.dataset.wantsSound = String(!ITEMS[i].music);
+      el.append(video);
+
+      layer.paint = () => { if (video.readyState >= 2) bake(canvas, video, 1); };
+      const nextFrame = () => (video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(onFrame)
+        : requestAnimationFrame(onFrame));
+      const onFrame = () => {
+        if (video.paused || !el.classList.contains('is-on')) return;
+        layer.paint();
+        nextFrame();
+      };
+      video.addEventListener('playing', nextFrame);
+      video.addEventListener('error', fail);
+    } else {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => layer.paint();
+      img.onerror = fail;
+      img.src = src;
+      layer.paint = () => { if (img.naturalWidth) bake(canvas, img, 2); };
+    }
+
+    el.append(canvas);
+    box.append(el);
+    layers.set(i, layer);
+    return layer;
+  }
+
+  function trackFor(i) {
+    if (tracks.has(i)) return tracks.get(i);
+    const src = ITEMS[i].music;
+    const el = new Audio();
+    Object.assign(el, { loop: true, preload: 'auto', src });
+    const player = {
+      el,
+      play()  { audio.connect(el); el.play().catch(() => {}); },
+      pause() { el.pause(); },
+    };
+    tracks.set(i, player);
+    return player;
+  }
+
+  function playVideo(video) {
+    if (unlocked && video.dataset.wantsSound === 'true') { audio.connect(video); video.muted = false; }
+    video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+  }
+
+  function show(i) {
+    if (i === shownIndex) return;
+    shownIndex = i;
+    const item = ITEMS[i];
+    const wanted = item && item.background ? layerFor(i) : null;
+    const target = wanted && !wanted.failed ? wanted : null;
+
+    document.documentElement.classList.toggle('has-backdrop', !!target);
+    void box.offsetWidth;
+    for (const layer of layers.values()) {
+      const on = layer === target;
+      layer.el.classList.toggle('is-on', on);
+      if (layer.video) { if (on) playVideo(layer.video); else layer.video.pause(); }
+    }
+
+    for (const [k, player] of tracks) if (k !== i) player.pause();
+    if (item && item.music && unlocked) trackFor(i).play();
+  }
+
+  function prime() {
+    const i = shownIndex;
+    if (i === null) return;
+    const layer = layers.get(i);
+    if (layer && layer.video) layer.video.play().catch(() => {});
+    if (ITEMS[i].music) {
+      const { el } = trackFor(i);
+      el.muted = true;
+      el.play()
+        .then(() => { if (!unlocked) { el.pause(); el.currentTime = 0; } })
+        .catch(() => {})
+        .finally(() => { el.muted = false; });
+    }
+  }
+
+  function unlock() {
+    unlocked = true;
+    const i = shownIndex;
+    if (i === null) return;
+    const layer = layers.get(i);
+    if (layer && layer.video) playVideo(layer.video);
+    if (ITEMS[i].music) trackFor(i).play();
+  }
+
+  onViewportResize(() => {
+    scratch.clear();
+    layers.forEach(layer => layer.paint());
+  }, 200);
+
+  return { show, prime, unlock };
+})();
+
+/* ── Lower half ── */
+
+const info = (() => {
+  const box    = $('info');
+  const kicker = $('info-kicker');
+  const title  = $('info-title');
+  const text   = $('info-text');
+  const play   = $('info-play');
+  const extra  = $('info-extra');
+  let shown = -1;
+
+  const make = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+
+  function press(button) {
+    flash(button);
+    sounds.play();
+  }
+
+  function letterOf({ greeting, body = [], closing, signature }) {
+    const letter = make('article', 'letter glass');
+    const page = make('div', 'letter-scroll');
+    const end = make('div', 'letter-end');
+    if (greeting) page.append(make('p', 'letter-greeting', greeting));
+    body.forEach(text => page.append(make('p', null, text)));
+    if (closing) end.append(make('p', null, closing));
+    if (signature) end.append(make('p', 'letter-signature', signature));
+    page.append(end);
+    letter.append(page);
+    return letter;
+  }
+
+  function buttonsOf(list) {
+    const row = make('div', 'link-buttons');
+    for (const { label, link } of list) {
+      const a = make('a', 'button', label);
+      Object.assign(a, { href: link, target: '_blank', rel: 'noopener' });
+      a.addEventListener('click', () => press(a));
+      row.append(a);
+    }
+    return row;
+  }
+
+  function contactOf({ address, email }) {
+    const list = make('dl', 'contact');
+    const row = (label, value) => {
+      const pair = make('div');
+      pair.append(make('dt', null, label), value);
+      list.append(pair);
+    };
+    if (address) row('Address', make('dd', null, address));
+    if (email) {
+      const link = make('a', null, email);
+      link.href = `mailto:${email}`;
+      const dd = make('dd');
+      dd.append(link);
+      row('Email', dd);
+    }
+    return list;
+  }
+
+  function place(x, y) {
+    box.style.setProperty('--info-x', `${isPhone() ? 18 : x}px`);
+    box.style.setProperty('--info-y', `${y}px`);
+  }
+
+  function show(i) {
+    if (i === shown) return;
+    shown = i;
+    const item = ITEMS[i];
+
+    kicker.textContent = item.status || '';
+    kicker.hidden = !item.status;
+    title.textContent = item.name;
+    text.textContent = item.description || '';
+    text.hidden = !item.description;
+    play.hidden = !item.link;
+    if (item.link) play.href = item.link;
+    else play.removeAttribute('href');
+
+    extra.replaceChildren();
+    if (item.letter)  extra.append(letterOf(item.letter));
+    if (item.buttons) extra.append(buttonsOf(item.buttons));
+    if (item.contact) extra.append(contactOf(item.contact));
+
+    if (!prefersReducedMotion && !document.documentElement.classList.contains('is-gated')) {
+      box.animate(
+        [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 380, easing: 'cubic-bezier(.2, .9, .3, 1)' },
+      );
+    }
+  }
+
+  const pressPlay = () => press(play);
+  play.addEventListener('click', pressPlay);
+
+  return { show, place, pressPlay };
+})();
+
+/* ── Launcher row ── */
+
+const launcher = (() => {
+  const row     = document.querySelector('.launcher');
+  const stage   = $('launcher-stage');
+  const prevBtn = $('launcher-prev');
+  const nextBtn = $('launcher-next');
+
+  const count = ITEMS.length;
+  const wrap = v => ((v % count) + count) % count;
+
+  let current = 0;
+  const slots = new Map();
+  const sources = [];
+  const rendered = [];
+  let geo = null;
+
+  /* ── sizes ── */
+
+  function measure() {
+    row.style.removeProperty('--card');
+    let cs = getComputedStyle(row);
+    const px = name => parseFloat(cs.getPropertyValue(name));
+    const [vw, vh] = viewportSize();
+    const phone = isPhone();
+    const room = stage.clientWidth - 2 * px('--gap') - (phone ? 28 : 120);
+    const fitW = Math.min(vw * .3, room / (1 + px('--dim')));
+    const fitH = vh * .35;
+    row.style.setProperty('--card', `${Math.max(96, Math.min(fitH * 3 / 4, fitW)).toFixed(1)}px`);
+    cs = getComputedStyle(row);
+
+    const card = px('--card'), border = px('--border'), inset = px('--inset'), gap = px('--gap');
+    geo = {
+      card,
+      gap,
+      small: card * px('--dim') + gap,
+      artW:  card - 2 * (border + inset),
+      artH:  card * 4 / 3 - 2 * (border + inset),
+      dpr:   Math.min(devicePixelRatio || 1, 3),
+    };
+
+    const r = stage.getBoundingClientRect();
+    const underCard = r.top + px('--no-size') + 8 + card * 4 / 3 + (phone ? 22 : 30);
+    info.place(r.left + geo.small, Math.max(vh / 2, underCard));
+  }
+
+  function xOf(v) {
+    const d = v - current;
+    if (d === 0) return geo.small;
+    if (d > 0) return geo.small + geo.card + geo.gap + (d - 1) * geo.small;
+    return (d + 1) * geo.small;
+  }
+
+  /* ── card art ── */
+
+  function kindOf(src) {
+    const m = /^data:image\/(png|jpe?g)/i.exec(src);
+    const ext = (m ? m[1] : src.split(/[?#]/)[0].split('.').pop()).toLowerCase();
+    return ext === 'png' ? 'icon' : 'cover';
+  }
+
+  function loadSource(src) {
+    return loadImage(src)
+      .then(image => ({ image, kind: kindOf(src) }))
+      .catch(() => loadPlaceholder().then(image => ({ image, kind: 'icon' })));
+  }
+
+  function renderArt(i) {
+    const src = sources[i];
+    if (!src) return;
+    const c = createCanvas(Math.max(1, Math.round(geo.artW * geo.dpr)), Math.max(1, Math.round(geo.artH * geo.dpr)));
+    if (src.kind === 'icon') drawShape(c, src.image, THEMES[theme].icon, .62);
+    else drawCover(c, src.image);
+    rendered[i] = c;
+  }
+
+  function paintSlot(el) {
+    const art = rendered[wrap(+el.dataset.v)], canvas = el.querySelector('canvas');
+    if (!art || !canvas) return;
+    canvas.width = art.width;
+    canvas.height = art.height;
+    canvas.getContext('2d').drawImage(art, 0, 0);
+  }
+
+  /* ── spots ── */
+
+  function makeSlot(v) {
+    const item = ITEMS[wrap(v)];
+    const number = item.number == null ? '' : String(item.number).padStart(2, '0');
+
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'slot';
+    el.tabIndex = -1;
+    el.dataset.v = v;
+    el.setAttribute('role', 'option');
+    el.setAttribute('aria-label', number ? `${number}. ${item.name}` : item.name);
+    el.innerHTML = `
+      <span class="slot-no">${number}</span>
+      <span class="slot-card glass"><span class="slot-art">${item.icon ? '<canvas></canvas>' : ''}</span></span>`;
+    paintSlot(el);
+    return el;
+  }
+
+  function layout() {
+    const ahead = Math.ceil(stage.clientWidth / geo.small) + 1;
+    const from = current - 2, to = current + ahead;
+
+    for (const [v, el] of slots) {
+      if (v < from || v > to) { el.remove(); slots.delete(v); }
+    }
+    for (let v = from; v <= to; v++) {
+      let el = slots.get(v);
+      if (!el) {
+        el = makeSlot(v);
+        el.style.transform = `translateX(${xOf(v)}px)`;
+        slots.set(v, el);
+        stage.append(el);
+      }
+      el.style.transform = `translateX(${xOf(v)}px)`;
+      el.classList.toggle('is-selected', v === current);
+      el.classList.toggle('is-past', v < current - 1);
+      el.setAttribute('aria-selected', String(v === current));
+    }
+  }
+
+  /* ── moving ── */
+
+  function select(v) {
+    if (v === current) return;
+    current = v;
+    layout();
+    backdrop.show(wrap(current));
+    info.show(wrap(current));
+    sounds.move();
+  }
+
+  function step(d) {
+    flash(d > 0 ? nextBtn : prevBtn);
+    select(current + d);
+  }
+
+  function open() {
+    const link = ITEMS[wrap(current)].link;
+    if (!link) return;
+    info.pressPlay();
+    window.open(link, '_blank', 'noopener');
+  }
+
+  function holdToRepeat(button, delta) {
+    let timer = 0;
+    const stop = () => { clearTimeout(timer); clearInterval(timer); };
+    button.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      audio.ensure();
+      step(delta);
+      timer = setTimeout(() => { timer = setInterval(() => step(delta), 120); }, 380);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => button.addEventListener(type, stop));
+    button.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(delta); }
+    });
+  }
+  holdToRepeat(prevBtn, -1);
+  holdToRepeat(nextBtn, +1);
+
+  stage.addEventListener('click', e => {
+    const el = e.target.closest('.slot');
+    if (!el) return;
+    if (+el.dataset.v === current) open();
+    else select(+el.dataset.v);
+  });
+
+  addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea') || document.documentElement.classList.contains('is-gated')) return;
+    if (e.key === 'ArrowRight')     { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    else if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); open(); }
+  });
+
+  /* ── start ── */
+
+  measure();
+  layout();
+  backdrop.show(wrap(current));
+  info.show(wrap(current));
+
+  const fontsReady = (document.fonts && document.fonts.ready) || Promise.resolve();
+  fontsReady
+    .then(() => Promise.all(ITEMS.map((item, i) =>
+      item.icon ? loadSource(item.icon).then(src => { sources[i] = src; }).catch(() => {}) : null)))
+    .then(() => {
+      ITEMS.forEach((_, i) => renderArt(i));
+      slots.forEach(paintSlot);
+    });
+
+  onViewportResize(() => {
+    measure();
+    ITEMS.forEach((_, i) => renderArt(i));
+    slots.forEach(paintSlot);
+    layout();
+  });
+
+  return {
+    retheme() {
+      ITEMS.forEach((_, i) => { if (sources[i] && sources[i].kind === 'icon') renderArt(i); });
+      slots.forEach(paintSlot);
+    },
+  };
+})();
+
+/* ── Header and footer ── */
+
+$('user-name').textContent = RESOURCES.menu.name;
+if (RESOURCES.menu.picture) {
+  const avatar = $('avatar');
+  loadImage(fileUrl(RESOURCES.menu.picture))
+    .then(img => { avatar.style.backgroundImage = `url("${img.src}")`; })
+    .catch(() => loadPlaceholder().then(img => {
+      const c = createCanvas(96, 96);
+      drawShape(c, img, '#fff', .6);
+      avatar.append(c);
+    }))
+    .catch(() => {});
+}
+$('footer').textContent = RESOURCES.copyright;
+
+/* ── Start screen → Loading → launcher ── */
+
+(() => {
+  const root    = document.documentElement;
+  const gate    = $('gate');
+  const loading = $('loading');
+  const dots    = [...loading.querySelectorAll('.loading-dots i')];
+  let started = false;
+
+  if (RESOURCES.loading.logo) {
+    const logo = $('loading-logo');
+    loadImage(fileUrl(RESOURCES.loading.logo))
+      .then(img => { img.alt = 'Reamnoream'; logo.replaceChildren(img); })
+      .catch(() => loadPlaceholder().then(img => {
+        const c = createCanvas(540, 540);
+        drawShape(c, img, THEMES[theme].icon, .9);
+        logo.replaceChildren(c);
+      }))
+      .catch(() => {});
+  }
+
+  function playStartupSound() {
+    audio.ensure();
+    if (!RESOURCES.loading.sound) return Promise.resolve();
+    const el = new Audio(fileUrl(RESOURCES.loading.sound));
+    audio.connect(el);
+    return new Promise(done => {
+      el.addEventListener('ended', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      el.play().catch(done);
+      setTimeout(done, 8000);
+    });
+  }
+
+  async function load() {
+    const t0 = performance.now();
+    loading.hidden = false;
+    void loading.offsetWidth;
+    loading.classList.add('is-on');
+
+    for (const [i, dot] of dots.entries()) {
+      await wait(t0 + (i + 1) * LOADING_DOT_MS - performance.now());
+      dot.classList.add('is-done');
+    }
+    await wait(300);
+
+    loading.classList.remove('is-on');
+    root.classList.remove('is-gated');
+    await wait(500);
+    loading.hidden = true;
+  }
+
+  async function start(e) {
+    if (started) return;
+    if (e && e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab' || e.key === 'Shift')) return;
+    if (e) e.preventDefault();
+    started = true;
+    removeEventListener('keydown', start);
+
+    const soundDone = playStartupSound();
+    backdrop.prime();
+    flash($('gate-start'));
+    gate.classList.add('is-leaving');
+    setTimeout(() => { gate.hidden = true; }, 700);
+
+    await Promise.all([load(), soundDone]);
+    backdrop.unlock();
+  }
+
+  gate.addEventListener('click', start);
+  addEventListener('keydown', start);
+})();
+
+/* ── Status bar ── */
+
+$('theme-toggle').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  applyThemeToPage();
+  surface.repaint();
+  launcher.retheme();
+  sounds.theme();
+});
+
+(() => {
+  const bars = [...$('visualizer').querySelectorAll('i')];
+  const REST = [.38, .58, .8, 1];
+  const BANDS = [[1, 4], [4, 10], [10, 24], [24, 56]];
+  const heights = [...REST];
+  let bins = null;
+
+  function render() {
+    let target = REST;
+    const analyser = audio.analyser;
+    if (analyser) {
+      bins ??= new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(bins);
+      const levels = BANDS.map(([from, to]) => {
+        let sum = 0;
+        for (let i = from; i < to; i++) sum += bins[i];
+        return sum / (to - from) / 255;
+      });
+      const energy = levels.reduce((a, b) => a + b, 0) / levels.length;
+      if (energy > .02) target = levels.map(v => .22 + Math.min(1, v * 1.5) * .78);
+    }
+
+    bars.forEach((bar, i) => {
+      heights[i] += (target[i] - heights[i]) * .35;
+      bar.style.setProperty('--h', `${(heights[i] * 100).toFixed(1)}%`);
+    });
+    requestAnimationFrame(render);
+  }
+  render();
+})();
+
+(() => {
+  const el = $('clock');
+  const pad = n => String(n).padStart(2, '0');
+  const tick = () => {
+    const now = new Date();
+    el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  };
+  tick();
+  setInterval(tick, 5000);
+})();
+</script>
+<script>
+/* ── Sound check (debug.html only) ── */
+(() => {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;max-width:min(560px,calc(100vw - 16px));max-height:46vh;overflow:auto;margin:0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.82);color:#9f9;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:auto';
+  document.body.append(box);
+  const lines = [];
+  const log = (...a) => { lines.push(a.join(' ')); render(); };
+  let status = '';
+  const render = () => { box.textContent = status + '\n──────────\n' + lines.slice(-40).join('\n'); };
+
+  log('page:', location.href);
+  log('browser:', navigator.userAgent);
+  log('audioSession:', navigator.audioSession ? 'yes' : 'no (iOS < 16.4 or not Safari)');
+
+  const files = [['startup', RESOURCES.loading.sound], ['arrows', RESOURCES.sounds.arrows],
+                 ['play', RESOURCES.sounds.play], ['theme', RESOURCES.sounds.theme]].filter(([, f]) => f);
+  const test = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100);
+  for (const [name, f] of files) {
+    const url = fileUrl(f);
+    fetch(url).then(async r => {
+      if (!r.ok) return log(`✗ ${name}: ${url} → HTTP ${r.status}`);
+      const buf = await r.arrayBuffer();
+      try { const d = await test.decodeAudioData(buf); log(`✓ ${name}: ${url} → ${(buf.byteLength / 1024).toFixed(0)} KB, ${d.duration.toFixed(2)} s`); }
+      catch (e) { log(`✗ ${name}: ${url} → downloaded but can't decode (${e && e.name})`); }
+    }).catch(e => log(`✗ ${name}: ${url} → fetch failed (${e && e.message})`));
+  }
+
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    const name = (this.currentSrc || this.src).split('/').pop();
+    const p = play.call(this);
+    if (p && p.then) p.then(() => log(`▶ playing ${name}${this.muted ? ' (muted)' : ''}`), e => log(`✗ play ${name} refused: ${e.name}`));
+    return p;
+  };
+  const start = AudioBufferSourceNode.prototype.start;
+  let buttons = 0;
+  AudioBufferSourceNode.prototype.start = function (...a) { buttons++; return start.apply(this, a); };
+
+  addEventListener('error', e => log('✗ error:', e.message));
+  addEventListener('unhandledrejection', e => log('✗ rejection:', e.reason && (e.reason.name || e.reason)));
+
+  setInterval(() => {
+    const a = audio.analyser;
+    let level = '-';
+    if (a) { const b = new Uint8Array(a.frequencyBinCount); a.getByteFrequencyData(b); level = Math.round(b.reduce((x, y) => x + y, 0) / b.length); }
+    status = `audio engine: ${a ? a.context.state : 'not started (press Start)'} · level: ${level} · button sounds played: ${buttons}`;
+    render();
+  }, 300);
+})();
+</script>
+</body>
+</html>
