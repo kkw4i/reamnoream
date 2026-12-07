@@ -912,81 +912,51 @@ applyThemeToPage();
 /* ── Audio ── */
 
 const audio = (() => {
-  let ctx = null, master = null, analyser = null;
-  const whenStarted = [];
+  const playing = new Set();
 
-  function ensure() {
-    if (!ctx) {
-      if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
-      master = ctx.createGain();
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = .7;
-      master.connect(analyser);
-      analyser.connect(ctx.destination);
-      whenStarted.splice(0).forEach(job => job(ctx));
-    }
-    if (ctx.state !== 'running') ctx.resume();
-    return ctx;
+  function track(el) {
+    el.addEventListener('playing', () => playing.add(el));
+    ['pause', 'ended', 'error', 'emptied'].forEach(type => el.addEventListener(type, () => playing.delete(el)));
+    return el;
   }
 
   function sample(src) {
-    let buffer = null, missing = false;
-    const file = location.protocol === 'file:'
-      ? Promise.resolve(null)
-      : fetch(src)
-        .then(r => {
-          if (r.ok) return r.arrayBuffer();
-          missing = true;
-          return null;
-        })
-        .catch(() => null);
-    const decode = c => file
-      .then(data => data && c.decodeAudioData(data))
-      .then(decoded => { buffer = decoded || null; })
-      .catch(() => {});
-    if (ctx) decode(ctx);
-    else whenStarted.push(decode);
+    const copies = Array.from({ length: 4 }, () => track(Object.assign(new Audio(src), { preload: 'auto' })));
+    let next = 0, missing = false;
+    copies[0].addEventListener('error', () => { missing = true; });
 
-    return () => {
-      const c = ensure();
-      if (!c || missing) return;
-      if (buffer) {
-        const source = c.createBufferSource();
-        source.buffer = buffer;
-        source.connect(master);
-        source.start();
-      } else {
-        new Audio(src).play().catch(() => {});
-      }
+    const play = () => {
+      if (missing) return;
+      const el = copies[next];
+      next = (next + 1) % copies.length;
+      el.used = true;
+      el.muted = false;
+      el.currentTime = 0;
+      el.play().catch(() => {});
     };
-  }
-
-  function connect(el) {
-    if (el._routed || !ensure() || ctx.state !== 'running') return;
-    const sameSite = /^https?:$/.test(location.protocol)
-      && new URL(el.currentSrc || el.src, location.href).origin === location.origin;
-    if (!sameSite) return;
-    try { ctx.createMediaElementSource(el).connect(master); el._routed = true; } catch {}
+    play.prime = () => copies.forEach(el => {
+      el.muted = true;
+      el.play()
+        .then(() => { if (!el.used) { el.pause(); el.currentTime = 0; } })
+        .catch(() => {})
+        .finally(() => { if (!el.used) el.muted = false; });
+    });
+    return play;
   }
 
   return {
-    get analyser() { return analyser; },
-    ensure,
-    connect,
+    get active() { return [...playing].some(el => !el.muted); },
+    track,
     sample,
   };
 })();
 
 const sounds = (() => {
-  const soundOf = name => (name ? audio.sample(fileUrl(name)) : () => {});
+  const none = Object.assign(() => {}, { prime() {} });
+  const soundOf = name => (name ? audio.sample(fileUrl(name)) : none);
   const files = RESOURCES.sounds;
-  return {
-    move:  soundOf(files.arrows),
-    play:  soundOf(files.play),
-    theme: soundOf(files.theme),
-  };
+  const all = { move: soundOf(files.arrows), play: soundOf(files.play), theme: soundOf(files.theme) };
+  return { ...all, prime: () => Object.values(all).forEach(sound => sound.prime()) };
 })();
 
 /* ── Background ── */
@@ -1357,7 +1327,7 @@ const backdrop = (() => {
     el.className = 'backdrop-media';
 
     if (isVideo(src)) {
-      const video = layer.video = document.createElement('video');
+      const video = layer.video = audio.track(document.createElement('video'));
       Object.assign(video, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', src });
       video.dataset.wantsSound = String(!ITEMS[i].music);
       el.append(video);
@@ -1391,11 +1361,10 @@ const backdrop = (() => {
   function trackFor(i) {
     if (tracks.has(i)) return tracks.get(i);
     const src = ITEMS[i].music;
-    const el = new Audio();
-    Object.assign(el, { loop: true, preload: 'auto', src });
+    const el = audio.track(Object.assign(new Audio(), { loop: true, preload: 'auto', src }));
     const player = {
       el,
-      play()  { audio.connect(el); el.play().catch(() => {}); },
+      play()  { el.play().catch(() => {}); },
       pause() { el.pause(); },
     };
     tracks.set(i, player);
@@ -1403,7 +1372,7 @@ const backdrop = (() => {
   }
 
   function playVideo(video) {
-    if (unlocked && video.dataset.wantsSound === 'true') { audio.connect(video); video.muted = false; }
+    if (unlocked && video.dataset.wantsSound === 'true') video.muted = false;
     video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
   }
 
@@ -1715,7 +1684,6 @@ const launcher = (() => {
     const stop = () => { clearTimeout(timer); clearInterval(timer); };
     button.addEventListener('pointerdown', e => {
       e.preventDefault();
-      audio.ensure();
       step(delta);
       timer = setTimeout(() => { timer = setInterval(() => step(delta), 120); }, 380);
     });
@@ -1810,10 +1778,8 @@ $('footer').textContent = RESOURCES.copyright;
   }
 
   function playStartupSound() {
-    audio.ensure();
     if (!RESOURCES.loading.sound) return Promise.resolve();
-    const el = new Audio(fileUrl(RESOURCES.loading.sound));
-    audio.connect(el);
+    const el = audio.track(new Audio(fileUrl(RESOURCES.loading.sound)));
     return new Promise(done => {
       el.addEventListener('ended', done, { once: true });
       el.addEventListener('error', done, { once: true });
@@ -1848,6 +1814,7 @@ $('footer').textContent = RESOURCES.copyright;
     removeEventListener('keydown', start);
 
     const soundDone = playStartupSound();
+    sounds.prime();
     backdrop.prime();
     flash($('gate-start'));
     gate.classList.add('is-leaving');
@@ -1874,24 +1841,12 @@ $('theme-toggle').addEventListener('click', () => {
 (() => {
   const bars = [...$('visualizer').querySelectorAll('i')];
   const REST = [.38, .58, .8, 1];
-  const BANDS = [[1, 4], [4, 10], [10, 24], [24, 56]];
   const heights = [...REST];
-  let bins = null;
 
-  function render() {
-    let target = REST;
-    const analyser = audio.analyser;
-    if (analyser) {
-      bins ??= new Uint8Array(analyser.frequencyBinCount);
-      analyser.getByteFrequencyData(bins);
-      const levels = BANDS.map(([from, to]) => {
-        let sum = 0;
-        for (let i = from; i < to; i++) sum += bins[i];
-        return sum / (to - from) / 255;
-      });
-      const energy = levels.reduce((a, b) => a + b, 0) / levels.length;
-      if (energy > .02) target = levels.map(v => .22 + Math.min(1, v * 1.5) * .78);
-    }
+  function render(ms = 0) {
+    const target = audio.active
+      ? REST.map((_, i) => .22 + .78 * valueNoise(ms / 110, i * 7.3))
+      : REST;
 
     bars.forEach((bar, i) => {
       heights[i] += (target[i] - heights[i]) * .35;
